@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#1e493a">
+  <link rel="icon" href="data:,">
+  <title>受邀試玩</title>
+  <style>
+    body{display:grid;place-items:center;margin:0;min-height:100vh;min-height:100dvh;color:#fff8dc;text-align:center;background:radial-gradient(ellipse at 50% 20%,#357454,#163f35);font:600 17px/1.65 "PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+    main{max-width:21em;width:80vw}h1{font-size:1.5em;margin:0}p{margin:.5em auto 1.6em;color:#e9f5d4;font-size:.91em}svg{width:70px;display:block;margin:0 auto 1em}
+    button{font:inherit;padding:.5em 1.5em;border:2px solid #552a14;color:#602e0f;border-radius:1em;box-shadow:0 3px #75400e;cursor:pointer;background:#ffce34}
+  </style>
+</head>
+<body>
+<main role="status">
+  <svg viewBox="0 0 64 68" aria-hidden="true" fill="none" stroke-linecap="round"><rect x="17" y="6" width="30" height="39" rx="15" stroke="#fff7ca" stroke-width="7"/><rect x="6" y="26" width="52" height="38" rx="11" fill="#ffcd31"/><path d="M32 43v8" stroke="#623318" stroke-width="5"/><circle cx="32" cy="42" r="5" fill="#623318"/></svg>
+  <h1 id="caption">需要完整的試玩連結</h1>
+  <p id="detail">請從邀請訊息打開完整網址。<br>請勿把連結轉傳給其他人。</p>
+  <button type="button" id="retry" hidden>再試一次</button>
+</main>
+<script>
+(async function openInvite(){
+  const caption=document.getElementById('caption'), detail=document.getElementById('detail'), retry=document.getElementById('retry');
+  retry.onclick=()=>location.reload();
+  const token=location.hash.slice(1);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(token))return;
+  if(!window.isSecureContext||!globalThis.crypto?.subtle){
+    caption.textContent='請使用手機瀏覽器';
+    detail.textContent='請複製完整的 HTTPS 連結，用 Safari 或 Chrome 開啟。';return;
+  }
+  caption.textContent='正在準備試玩';
+  detail.textContent='請稍候一下…';
+  let packet;
+  try{
+    const response=await fetch('./bundle.bin?v=ee4f10a70699e561',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
+    if(!response.ok)throw Error();
+    packet=new Uint8Array(await response.arrayBuffer());
+  }catch{
+    caption.textContent='暫時無法載入';
+    detail.textContent='請確認網路連線後再試一次。';retry.hidden=false;return;
+  }
+  let source;
+  try{
+    const bytes=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+    const key=await crypto.subtle.importKey('raw',bytes,{name:'AES-GCM'},false,['decrypt']);
+    const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.subarray(0,12),tagLength:128},key,packet.subarray(12));
+    source=new TextDecoder('utf-8',{fatal:true}).decode(clear);
+  }catch{
+    caption.textContent='無法開啟這份試玩';
+    detail.textContent='請確認使用最新的完整連結。';return;
+  }
+  // Every game asset is inline. No script or analytics is loaded from elsewhere.
+  document.open();document.write(source);document.close();
+})();
+</script>
+</body>
+</html>
